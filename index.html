@@ -30,12 +30,13 @@
   .icon-btn{border:1px solid var(--line);background:#fff;border-radius:10px;width:34px;height:34px;font-size:16px;color:var(--sub);flex:none}
 
   /* ---- 위쪽 절반: 콘티 내용 ---- */
-  .top{position:relative;max-height:50vh;max-height:50svh;overflow:hidden;margin-top:14px;cursor:pointer;transition:max-height .3s}
-  .top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:42%;
+  .top{position:relative;max-height:50vh;max-height:50svh;overflow:hidden;margin-top:14px;cursor:pointer;transition:max-height .3s;
+    border:1px solid #d5dae6;border-radius:18px;padding:16px 14px 18px}
+  .top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:42%;border-radius:0 0 18px 18px;
     background:linear-gradient(to bottom,rgba(244,245,249,0),var(--bg) 92%);pointer-events:none;transition:opacity .2s}
   .top.open{max-height:none;cursor:default}
   .top.open::after{opacity:0}
-  .toggle{display:block;margin:-6px auto 0;position:relative;z-index:2;border:1px solid var(--line);background:#fff;
+  .toggle{display:block;margin:-17px auto 0;position:relative;z-index:2;border:1px solid var(--line);background:#fff;
     color:var(--brand);font-size:13px;font-weight:600;border-radius:999px;padding:7px 16px}
 
   .meta{color:#4d5f8c;font-weight:700;font-size:14px}
@@ -106,7 +107,7 @@
   </div>
   <div id="pages" class="pages"></div>
 
-  <div class="ver">v1.1</div>
+  <div class="ver">v1.2</div>
 </div>
 
 <div class="panel" id="panel">
@@ -122,7 +123,7 @@
 
 <script>
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzYDc5lVWzi3BlwP-Oijk3JQPWstGeXpR88K4NPZIA9SLT-XzJTu8vyC8TwfHP_bG_t/exec';
-const VERSION = 'v1.1';
+const VERSION = 'v1.2';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 

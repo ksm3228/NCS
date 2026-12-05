@@ -106,14 +106,13 @@
   </div>
   <div id="pages" class="pages"></div>
 
-  <div class="ver">v1.0</div>
+  <div class="ver">v1.1</div>
 </div>
 
 <div class="panel" id="panel">
   <div class="sheet">
     <h3>새 콘티 링크 등록</h3>
     <textarea id="inUrl" placeholder="카톡에서 복사한 콘티 링크(또는 메시지 전체)를 붙여넣기"></textarea>
-    <input id="inKey" type="password" placeholder="비밀번호">
     <div class="row">
       <button class="no" id="cancel">취소</button>
       <button class="ok" id="save">등록</button>
@@ -123,7 +122,7 @@
 
 <script>
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzYDc5lVWzi3BlwP-Oijk3JQPWstGeXpR88K4NPZIA9SLT-XzJTu8vyC8TwfHP_bG_t/exec';
-const VERSION = 'v1.0';
+const VERSION = 'v1.1';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
@@ -246,7 +245,6 @@ $('hist').addEventListener('change', e => loadConti(e.target.value));
 
 // 링크 등록
 $('addBtn').addEventListener('click', async () => {
-  $('inKey').value = load('conti_key') || '';
   $('inUrl').value = '';
   try { const t = await navigator.clipboard.readText(); if (/chatgpt\.site\/s\//.test(t)) $('inUrl').value = t; } catch (_) {}
   $('panel').classList.add('show');
@@ -254,12 +252,11 @@ $('addBtn').addEventListener('click', async () => {
 $('cancel').addEventListener('click', () => $('panel').classList.remove('show'));
 $('panel').addEventListener('click', e => { if (e.target === $('panel')) $('panel').classList.remove('show'); });
 $('save').addEventListener('click', async () => {
-  const url = $('inUrl').value.trim(), key = $('inKey').value;
+  const url = $('inUrl').value.trim();
   if (!url) return;
   $('save').disabled = true; $('save').textContent = '등록 중…';
   try {
-    const j = await api({ action: 'add', url, key });
-    store('conti_key', key);
+    const j = await api({ action: 'add', url });
     $('panel').classList.remove('show');
     loadConti(j.entry.id);
   } catch (e) {

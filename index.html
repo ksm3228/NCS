@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#2f4ea8">
 <title>콘티</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
   :root{
     --bg:#f4f5f9; --card:#fff; --ink:#1d2433; --sub:#6b7489; --line:#e3e6ee;
@@ -64,6 +65,14 @@
   .outro h3{margin:0 0 6px;font-size:16px}
   .outro p{white-space:pre-wrap;margin:0;color:#4b5672;font-size:14px;line-height:1.7}
 
+  /* ---- PPTX 변환 ---- */
+  .conv{display:flex;gap:8px;align-items:center;margin-top:16px}
+  .seg{display:flex;background:#e8ebf2;border-radius:12px;padding:3px;flex:none}
+  .seg button{border:0;background:transparent;color:#56607a;font-size:13px;font-weight:600;padding:9px 12px;border-radius:9px}
+  .seg button.on{background:#fff;color:var(--brand);box-shadow:0 1px 3px rgba(20,30,60,.12)}
+  .dl{flex:1;border:0;border-radius:12px;background:var(--brand);color:#fff;font-size:15px;font-weight:700;padding:12px 10px}
+  .dl:disabled{opacity:.6}
+
   /* ---- 아래쪽 절반: 악보 ---- */
   .sheet-hd{display:flex;justify-content:space-between;align-items:center;margin:22px 0 10px}
   .sheet-hd h2{font-size:18px;margin:0;font-weight:800}
@@ -101,13 +110,18 @@
   <div id="top" class="top"><div class="msg">불러오는 중…</div></div>
   <button class="toggle" id="toggle" style="display:none">펼쳐보기</button>
 
+  <div class="conv" id="conv" style="display:none">
+    <div class="seg" id="seg"><button data-per="2" class="on">2장씩</button><button data-per="1">1장씩</button></div>
+    <button class="dl" id="pptxBtn">⬇ PPTX 다운로드</button>
+  </div>
+
   <div class="sheet-hd">
     <h2>악보</h2>
     <a id="pdfLink" href="#" target="_blank" rel="noopener" style="display:none">원본 PDF</a>
   </div>
   <div id="pages" class="pages"></div>
 
-  <div class="ver">v1.2</div>
+  <div class="ver">v1.3</div>
 </div>
 
 <div class="panel" id="panel">
@@ -123,14 +137,14 @@
 
 <script>
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzYDc5lVWzi3BlwP-Oijk3JQPWstGeXpR88K4NPZIA9SLT-XzJTu8vyC8TwfHP_bG_t/exec';
-const VERSION = 'v1.2';
+const VERSION = 'v1.3';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
-let current = null, renderToken = 0;
+let current = null, renderToken = 0, pdfDocs = [], pptxPer = 2;
 
 async function api(params) {
   const qs = new URLSearchParams(params).toString();
@@ -149,6 +163,8 @@ async function loadConti(id) {
   $('pages').innerHTML = '';
   $('toggle').style.display = 'none';
   $('pdfLink').style.display = 'none';
+  $('conv').style.display = 'none';
+  pdfDocs = [];
   try {
     const j = await api(id ? { id } : {});
     current = j;
@@ -223,6 +239,7 @@ async function renderSheets(entry, d) {
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+      pdfDocs.push(pdf);
       const msg = $('pdfMsg'); if (msg) msg.remove();
       for (let p = 1; p <= pdf.numPages; p++) {
         if (token !== renderToken) return;
@@ -237,10 +254,135 @@ async function renderSheets(entry, d) {
         await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
       }
     }
+    if (token === renderToken && pdfDocs.length) $('conv').style.display = 'flex';
   } catch (e) {
     if (token === renderToken) $('pages').innerHTML = '<div class="msg err">악보를 불러오지 못했습니다: ' + esc(e.message) + '</div>';
   }
 }
+
+// ===== PPTX 생성기 (JSZip) =====
+const PPTX_W = 10692000, PPTX_H = 7560000; // A4 가로 (EMU)
+const NS_A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+const NS_R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const NS_P = 'http://schemas.openxmlformats.org/presentationml/2006/main';
+const NS_REL = 'http://schemas.openxmlformats.org/package/2006/relationships';
+const RT = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
+const XH = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+const GRP = '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
+const CLRMAP = 'bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"';
+
+function pptxTheme() {
+  const c = (n, v) => `<a:${n}><a:srgbClr val="${v}"/></a:${n}>`;
+  const fill = '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>';
+  const ln = w => `<a:ln w="${w}"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln>`;
+  return XH + `<a:theme xmlns:a="${NS_A}" name="NCS"><a:themeElements>
+<a:clrScheme name="NCS"><a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1><a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1>${c('dk2','1F2937')}${c('lt2','F3F4F6')}${c('accent1','2F4EA8')}${c('accent2','ED7D31')}${c('accent3','A5A5A5')}${c('accent4','FFC000')}${c('accent5','5B9BD5')}${c('accent6','70AD47')}${c('hlink','0563C1')}${c('folHlink','954F72')}</a:clrScheme>
+<a:fontScheme name="NCS"><a:majorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme>
+<a:fmtScheme name="NCS"><a:fillStyleLst>${fill}${fill}${fill}</a:fillStyleLst><a:lnStyleLst>${ln(6350)}${ln(12700)}${ln(19050)}</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>${fill}${fill}${fill}</a:bgFillStyleLst></a:fmtScheme>
+</a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>`;
+}
+
+function pptxFit(w, h, bx, by, bw, bh) {
+  const s = Math.min(bw / w, bh / h);
+  const cw = Math.round(w * s), ch = Math.round(h * s);
+  return { x: Math.round(bx + (bw - cw) / 2), y: Math.round(by + (bh - ch) / 2), cx: cw, cy: ch };
+}
+
+// images: [{b64, w, h}], per: 1 | 2
+async function buildPptx(JSZip, images, per) {
+  const zip = new JSZip();
+  const slides = [];
+  for (let i = 0; i < images.length; i += per) slides.push(images.slice(i, i + per));
+  const M = 180000, G = 120000; // 여백, 간격
+
+  zip.file('_rels/.rels', XH + `<Relationships xmlns="${NS_REL}"><Relationship Id="rId1" Type="${RT}officeDocument" Target="ppt/presentation.xml"/></Relationships>`);
+
+  let ct = `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/>`
+    + `<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>`
+    + `<Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>`
+    + `<Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>`
+    + `<Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>`;
+
+  let presRels = `<Relationship Id="rId1" Type="${RT}slideMaster" Target="slideMasters/slideMaster1.xml"/><Relationship Id="rId2" Type="${RT}theme" Target="theme/theme1.xml"/>`;
+  let sldIds = '';
+  let imgNo = 0;
+
+  slides.forEach((group, si) => {
+    const n = si + 1;
+    let pics = '', rels = `<Relationship Id="rId1" Type="${RT}slideLayout" Target="../slideLayouts/slideLayout1.xml"/>`;
+    const boxW = per === 2 ? (PPTX_W - 2 * M - G) / 2 : PPTX_W - 2 * M;
+    group.forEach((img, k) => {
+      imgNo++;
+      const name = `image${imgNo}.jpeg`;
+      zip.file('ppt/media/' + name, img.b64, { base64: true });
+      rels += `<Relationship Id="rId${k + 2}" Type="${RT}image" Target="../media/${name}"/>`;
+      const bx = M + k * (boxW + G);
+      const f = pptxFit(img.w, img.h, bx, M, boxW, PPTX_H - 2 * M);
+      const id = k + 2;
+      pics += `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="Picture ${id}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId${k + 2}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${f.x}" y="${f.y}"/><a:ext cx="${f.cx}" cy="${f.cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+    });
+    zip.file(`ppt/slides/slide${n}.xml`, XH + `<p:sld xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}"><p:cSld><p:spTree>${GRP}${pics}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`);
+    zip.file(`ppt/slides/_rels/slide${n}.xml.rels`, XH + `<Relationships xmlns="${NS_REL}">${rels}</Relationships>`);
+    ct += `<Override PartName="/ppt/slides/slide${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`;
+    presRels += `<Relationship Id="rId${n + 2}" Type="${RT}slide" Target="slides/slide${n}.xml"/>`;
+    sldIds += `<p:sldId id="${255 + n}" r:id="rId${n + 2}"/>`;
+  });
+
+  zip.file('[Content_Types].xml', XH + ct + '</Types>');
+  zip.file('ppt/presentation.xml', XH + `<p:presentation xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>${sldIds}</p:sldIdLst><p:sldSz cx="${PPTX_W}" cy="${PPTX_H}"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`);
+  zip.file('ppt/_rels/presentation.xml.rels', XH + `<Relationships xmlns="${NS_REL}">${presRels}</Relationships>`);
+  zip.file('ppt/slideMasters/slideMaster1.xml', XH + `<p:sldMaster xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}"><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>${GRP}</p:spTree></p:cSld><p:clrMap ${CLRMAP}/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>`);
+  zip.file('ppt/slideMasters/_rels/slideMaster1.xml.rels', XH + `<Relationships xmlns="${NS_REL}"><Relationship Id="rId1" Type="${RT}slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="${RT}theme" Target="../theme/theme1.xml"/></Relationships>`);
+  zip.file('ppt/slideLayouts/slideLayout1.xml', XH + `<p:sldLayout xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}" type="blank" preserve="1"><p:cSld name="Blank"><p:spTree>${GRP}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`);
+  zip.file('ppt/slideLayouts/_rels/slideLayout1.xml.rels', XH + `<Relationships xmlns="${NS_REL}"><Relationship Id="rId1" Type="${RT}slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>`);
+  zip.file('ppt/theme/theme1.xml', pptxTheme());
+
+  return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+}
+
+$('seg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  pptxPer = +b.dataset.per;
+  [...$('seg').children].forEach(x => x.classList.toggle('on', x === b));
+});
+
+$('pptxBtn').addEventListener('click', async () => {
+  if (!pdfDocs.length) return;
+  const btn = $('pptxBtn');
+  btn.disabled = true;
+  try {
+    const total = pdfDocs.reduce((s, d) => s + d.numPages, 0);
+    const imgs = [];
+    for (const doc of pdfDocs) {
+      for (let p = 1; p <= doc.numPages; p++) {
+        btn.textContent = `변환 중… (${imgs.length + 1}/${total})`;
+        const page = await doc.getPage(p);
+        const vp = page.getViewport({ scale: 2.0 });
+        const cv = document.createElement('canvas');
+        cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+        const ctx = cv.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        imgs.push({ b64: cv.toDataURL('image/jpeg', 0.92).split(',')[1], w: cv.width, h: cv.height });
+        cv.width = cv.height = 0;
+      }
+    }
+    btn.textContent = 'PPTX 만드는 중…';
+    const blob = await buildPptx(JSZip, imgs, pptxPer);
+    const d = current && current.data || {};
+    const name = ((d.date || '') + '_' + (d.title || '콘티')).replace(/[\\/:*?"<>|]/g, '').trim() + '.pptx';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  } catch (e) {
+    alert('PPTX 변환 실패: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '⬇ PPTX 다운로드';
+  }
+});
 
 $('hist').addEventListener('change', e => loadConti(e.target.value));
 

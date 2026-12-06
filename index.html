@@ -36,9 +36,12 @@
   .top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:42%;border-radius:0 0 18px 18px;
     background:linear-gradient(to bottom,rgba(244,245,249,0),var(--bg) 92%);pointer-events:none;transition:opacity .2s}
   .top.open{max-height:none;cursor:default}
-  .top.open::after{opacity:0}
-  .toggle{display:block;margin:-17px auto 0;position:relative;z-index:2;border:1px solid var(--line);background:#fff;
+  .top.open::after,.top.closed::after{opacity:0}
+  .top.closed{cursor:pointer}
+  .tbar{display:flex;justify-content:center;gap:8px;margin:-17px auto 0;position:relative;z-index:2}
+  .toggle{border:1px solid var(--line);background:#fff;
     color:var(--brand);font-size:13px;font-weight:600;border-radius:999px;padding:7px 16px}
+  .toggle.sub{color:#5d6680}
 
   .meta{color:#4d5f8c;font-weight:700;font-size:14px}
   .meta span{color:var(--sub);font-weight:500}
@@ -108,7 +111,7 @@
   </header>
 
   <div id="top" class="top"><div class="msg">불러오는 중…</div></div>
-  <button class="toggle" id="toggle" style="display:none">펼쳐보기</button>
+  <div class="tbar" id="tbar" style="display:none"><button class="toggle" id="toggle">펼쳐보기</button><button class="toggle sub" id="fold">접어두기</button></div>
 
   <div class="conv" id="conv" style="display:none">
     <div class="seg" id="seg"><button data-per="2" class="on">2장씩</button><button data-per="1">1장씩</button></div>
@@ -121,7 +124,7 @@
   </div>
   <div id="pages" class="pages"></div>
 
-  <div class="ver">v1.4</div>
+  <div class="ver">v1.5</div>
 </div>
 
 <div class="panel" id="panel">
@@ -137,7 +140,7 @@
 
 <script>
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzYDc5lVWzi3BlwP-Oijk3JQPWstGeXpR88K4NPZIA9SLT-XzJTu8vyC8TwfHP_bG_t/exec';
-const VERSION = 'v1.4';
+const VERSION = 'v1.5';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
@@ -158,10 +161,11 @@ function store(k, v) { try { v === undefined ? localStorage.removeItem(k) : loca
 function load(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }
 
 async function loadConti(id) {
-  $('top').classList.remove('open');
+  $('top').classList.remove('open', 'closed');
+  $('top').style.maxHeight = '';
   $('top').innerHTML = '<div class="msg">불러오는 중…</div>';
   $('pages').innerHTML = '';
-  $('toggle').style.display = 'none';
+  $('tbar').style.display = 'none';
   $('pdfLink').style.display = 'none';
   $('conv').style.display = 'none';
   pdfDocs = [];
@@ -201,23 +205,37 @@ function renderTop(d) {
   });
   if (d.outro) h += `<div class="outro"><h3>연습 · 안내</h3><p>${esc(d.outro)}</p></div>`;
   $('top').innerHTML = h;
-  requestAnimationFrame(() => {
-    const over = $('top').scrollHeight > $('top').clientHeight + 4;
-    $('toggle').style.display = over ? 'block' : 'none';
-    $('toggle').textContent = '펼쳐보기';
-  });
+  $('tbar').style.display = 'flex';
+  requestAnimationFrame(() => setMode(load('conti_fold') === '1' ? 'closed' : 'half', true));
 }
 
-function setOpen(open) {
-  $('top').classList.toggle('open', open);
-  $('toggle').textContent = open ? '접기' : '펼쳐보기';
-  if (!open) $('top').scrollIntoView({ block: 'start', behavior: 'smooth' });
+// 콘티 내용 보기 상태: half(반만·흐리게) / open(전체) / closed(접어두기)
+let topMode = 'half';
+function setMode(m, quiet) {
+  const top = $('top');
+  topMode = m;
+  top.classList.toggle('open', m === 'open');
+  top.classList.toggle('closed', m === 'closed');
+  if (m === 'closed') {
+    const t = top.querySelector('.title');
+    top.style.maxHeight = t ? (t.offsetTop + t.offsetHeight + 22) + 'px' : '110px';
+  } else {
+    top.style.maxHeight = '';
+  }
+  const over = m !== 'half' || top.scrollHeight > top.clientHeight + 4;
+  $('toggle').style.display = over ? '' : 'none';
+  $('toggle').textContent = m === 'open' ? '접기' : '펼쳐보기';
+  $('fold').style.display = m === 'closed' ? 'none' : '';
+  if (m === 'closed') store('conti_fold', '1'); else store('conti_fold');
+  if (!quiet && m !== 'open') top.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 $('top').addEventListener('click', e => {
   if (e.target.closest('a')) return;
-  if (!$('top').classList.contains('open')) setOpen(true);
+  if (topMode === 'half') setMode('open');
+  else if (topMode === 'closed') setMode('half');
 });
-$('toggle').addEventListener('click', () => setOpen(!$('top').classList.contains('open')));
+$('toggle').addEventListener('click', () => setMode(topMode === 'open' ? 'half' : (topMode === 'closed' ? 'half' : 'open')));
+$('fold').addEventListener('click', () => setMode('closed'));
 
 async function renderSheets(entry, d) {
   const token = ++renderToken;

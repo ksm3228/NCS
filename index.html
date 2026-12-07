@@ -124,7 +124,7 @@
   </div>
   <div id="pages" class="pages"></div>
 
-  <div class="ver">v1.6</div>
+  <div class="ver">v1.7</div>
 </div>
 
 <div class="panel" id="panel">
@@ -140,7 +140,7 @@
 
 <script>
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzYDc5lVWzi3BlwP-Oijk3JQPWstGeXpR88K4NPZIA9SLT-XzJTu8vyC8TwfHP_bG_t/exec';
-const VERSION = 'v1.6';
+const VERSION = 'v1.7';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
@@ -224,7 +224,7 @@ function setMode(m, quiet) {
   }
   const over = m !== 'half' || top.scrollHeight > top.clientHeight + 4;
   $('toggle').style.display = over ? '' : 'none';
-  $('toggle').textContent = m === 'open' ? '접기' : (m === 'half' ? '완전히 펼치기' : '펼쳐보기');
+  $('toggle').textContent = m === 'open' ? '반만 보기' : (m === 'half' ? '완전히 펼치기' : '펼쳐보기');
   $('fold').style.display = m === 'closed' ? 'none' : '';
   if (m === 'closed') store('conti_fold', '1'); else store('conti_fold');
   if (!quiet && m !== 'open') top.scrollIntoView({ block: 'start', behavior: 'smooth' });

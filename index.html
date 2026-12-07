@@ -38,6 +38,7 @@
   .top.open{max-height:none;cursor:default}
   .top.open::after,.top.closed::after{opacity:0}
   .top.closed{cursor:pointer}
+  .top.closed .title ~ *{visibility:hidden}
   .tbar{display:flex;justify-content:center;gap:8px;margin:-17px auto 0;position:relative;z-index:2}
   .toggle{border:1px solid var(--line);background:#fff;
     color:var(--brand);font-size:13px;font-weight:600;border-radius:999px;padding:7px 16px}
@@ -67,6 +68,15 @@
   .outro{background:var(--brand-soft);border-radius:16px;padding:14px 16px;margin:12px 0 4px}
   .outro h3{margin:0 0 6px;font-size:16px}
   .outro p{white-space:pre-wrap;margin:0;color:#4b5672;font-size:14px;line-height:1.7}
+
+  /* ---- 유튜브 바로가기 ---- */
+  .yt-row{display:flex;gap:6px;overflow-x:auto;margin-top:16px;padding-bottom:2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .yt-row::-webkit-scrollbar{display:none}
+  .yt-row a{flex:none;display:flex;align-items:center;gap:5px;text-decoration:none;white-space:nowrap;
+    background:#fff;border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-size:13px;font-weight:600;color:#3d4766}
+  .yt-row a .n{color:#4d65a8;font-weight:800}
+  .yt-row a.pl{background:#fdecec;border-color:#f6caca;color:#c4302b}
+  .yt-row a .ic{color:#e03a33;font-size:11px}
 
   /* ---- PPTX 변환 ---- */
   .conv{display:flex;gap:8px;align-items:center;margin-top:16px}
@@ -113,6 +123,8 @@
   <div id="top" class="top"><div class="msg">불러오는 중…</div></div>
   <div class="tbar" id="tbar" style="display:none"><button class="toggle" id="toggle">펼쳐보기</button><button class="toggle sub" id="fold">접어두기</button></div>
 
+  <div class="yt-row" id="ytRow" style="display:none"></div>
+
   <div class="conv" id="conv" style="display:none">
     <div class="seg" id="seg"><button data-per="2" class="on">2장씩</button><button data-per="1">1장씩</button></div>
     <button class="dl" id="pptxBtn">⬇ PPTX 다운로드</button>
@@ -124,7 +136,7 @@
   </div>
   <div id="pages" class="pages"></div>
 
-  <div class="ver">v1.7</div>
+  <div class="ver">v1.8</div>
 </div>
 
 <div class="panel" id="panel">
@@ -140,7 +152,7 @@
 
 <script>
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzYDc5lVWzi3BlwP-Oijk3JQPWstGeXpR88K4NPZIA9SLT-XzJTu8vyC8TwfHP_bG_t/exec';
-const VERSION = 'v1.7';
+const VERSION = 'v1.8';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
@@ -168,6 +180,7 @@ async function loadConti(id) {
   $('tbar').style.display = 'none';
   $('pdfLink').style.display = 'none';
   $('conv').style.display = 'none';
+  $('ytRow').style.display = 'none';
   pdfDocs = [];
   try {
     const j = await api(id ? { id } : {});
@@ -205,6 +218,13 @@ function renderTop(d) {
   });
   if (d.outro) h += `<div class="outro"><h3>연습 · 안내</h3><p>${esc(d.outro)}</p></div>`;
   $('top').innerHTML = h;
+  let yt = '';
+  if (safeUrl(d.playlist)) yt += `<a class="pl" href="${esc(d.playlist)}" target="_blank" rel="noopener"><span class="ic">▶</span>재생목록</a>`;
+  songs.forEach((s, i) => {
+    if (safeUrl(s.url)) yt += `<a href="${esc(s.url)}" target="_blank" rel="noopener"><span class="ic">▶</span><span class="n">${String(i + 1).padStart(2, '0')}</span>${esc(s.title)}</a>`;
+  });
+  $('ytRow').innerHTML = yt;
+  $('ytRow').style.display = yt ? 'flex' : 'none';
   $('tbar').style.display = 'flex';
   requestAnimationFrame(() => setMode(load('conti_fold') === '1' ? 'closed' : 'half', true));
 }

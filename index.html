@@ -78,15 +78,18 @@
   .yt-row a.pl{background:#fdecec;border-color:#f6caca;color:#c4302b}
   .yt-row a .ic{color:#e03a33;font-size:11px}
 
-  .err-box{text-align:center;padding:26px 6px 8px}
-  .err-box .msg{padding:0 0 14px}
-  .snap-sw{display:inline-flex;align-items:center;gap:10px;font-size:14px;color:#47506a;font-weight:600;cursor:pointer;user-select:none}
-  .snap-sw input{display:none}
-  .snap-sw .sw{width:44px;height:26px;border-radius:999px;background:#cfd5e2;position:relative;transition:background .2s;flex:none}
-  .snap-sw .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:left .2s}
-  .snap-sw input:checked + .sw{background:var(--brand)}
-  .snap-sw input:checked + .sw::after{left:21px}
-  .snap-note{font-size:12px;color:var(--sub);margin-top:8px}
+  .wait{text-align:center;padding:22px 4px 6px}
+  .wait .ic{font-size:30px}
+  .wait h3{margin:8px 0 4px;font-size:19px;font-weight:800}
+  .wait .sub{color:var(--sub);font-size:13px}
+  .wait .err-sm{color:#b03a3a;font-size:13px;margin-top:4px}
+  .again{margin-top:16px;border:0;border-radius:12px;background:#fdecec;color:#c4302b;font-size:15px;font-weight:700;padding:12px 18px;width:100%}
+  .vids{display:flex;flex-direction:column;gap:8px;margin-top:12px;text-align:left}
+  .vids a{display:flex;gap:10px;align-items:center;text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px}
+  .vids img,.vids .ph{width:96px;height:54px;border-radius:8px;object-fit:cover;flex:none;background:#e9ecf3;display:grid;place-items:center;color:#c4302b}
+  .vids .n{color:#4d65a8;font-weight:800;font-size:13px}
+  .vids .t{color:var(--ink);font-weight:700;font-size:14.5px;line-height:1.35}
+  .vids .pl .t{color:#c4302b}
 
   /* ---- PPTX 변환 ---- */
   .conv{display:flex;gap:8px;align-items:center;margin-top:16px}
@@ -146,7 +149,7 @@
   </div>
   <div id="pages" class="pages"></div>
 
-  <div class="ver">v1.9</div>
+  <div class="ver">v2.0</div>
 </div>
 
 <div class="panel" id="panel">
@@ -162,7 +165,7 @@
 
 <script>
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzYDc5lVWzi3BlwP-Oijk3JQPWstGeXpR88K4NPZIA9SLT-XzJTu8vyC8TwfHP_bG_t/exec';
-const VERSION = 'v1.9';
+const VERSION = 'v2.0';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
@@ -213,27 +216,44 @@ function renderYt(d) {
   $('ytRow').style.display = yt ? 'flex' : 'none';
 }
 
-// 불러오기 오류: 목록은 유지하고, 저장된 유튜브 링크를 선택해서 보기
+function ytId(u) {
+  const m = String(u || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/)([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : '';
+}
+
+// 새 콘티가 없을 때: 준비 중 안내 + 이전 콘티 영상 다시 보기
 function showError(e) {
   const p = e.payload || {};
   if (p.list && p.entry) fillHistory(p.list, p.entry.id);
   const snap = p.snap;
-  let h = '<div class="err-box"><div class="msg err">' + esc(e.message) + '</div>';
+  $('top').classList.add('open');
+  let h = `<div class="wait"><div class="ic">🎵</div>`;
+  if (p.notFound || !p.entry) h += `<h3>새로운 콘티가 준비 중입니다</h3>`;
+  else h += `<h3>콘티를 불러오지 못했습니다</h3><div class="err-sm">${esc(e.message)}</div>`;
   if (snap) {
-    const on = load('conti_snap') !== '0';
-    h += `<label class="snap-sw"><input type="checkbox" id="snapOn" ${on ? 'checked' : ''}><span class="sw"></span>이전 유튜브 링크 보기</label>
-      <div class="snap-note">${esc(snap.date)} ${esc(snap.title)} · 저장된 링크</div>`;
+    h += `<div class="sub">이전 콘티 · ${esc(snap.date)} ${esc(snap.title)}</div>
+      <button class="again" id="again"></button><div class="vids" id="vids"></div>`;
   }
   h += '</div>';
   $('top').innerHTML = h;
   if (!snap) return;
-  const apply = () => {
-    const on = $('snapOn').checked;
+
+  let v = '';
+  if (safeUrl(snap.playlist)) v += `<a class="pl" href="${esc(snap.playlist)}" target="_blank" rel="noopener"><div class="ph">▶</div><div><div class="t">재생목록 전체 듣기</div></div></a>`;
+  (snap.songs || []).forEach((s, i) => {
+    if (!safeUrl(s.url)) return;
+    const id = ytId(s.url);
+    const th = id ? `<img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<div class="ph">▶</div>';
+    v += `<a href="${esc(s.url)}" target="_blank" rel="noopener">${th}<div><div class="n">${String(i + 1).padStart(2, '0')}</div><div class="t">${esc(s.title)}</div></div></a>`;
+  });
+  $('vids').innerHTML = v;
+  const apply = on => {
     store('conti_snap', on ? '1' : '0');
-    if (on) renderYt(snap); else $('ytRow').style.display = 'none';
+    $('vids').style.display = on ? 'flex' : 'none';
+    $('again').textContent = on ? '영상 목록 닫기' : '▶ 이전 콘티 영상 다시 보기';
   };
-  $('snapOn').addEventListener('change', apply);
-  apply();
+  $('again').addEventListener('click', () => apply($('vids').style.display === 'none'));
+  apply(load('conti_snap') === '1');
 }
 
 function fillHistory(list, sel) {

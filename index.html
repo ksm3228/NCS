@@ -78,6 +78,16 @@
   .yt-row a.pl{background:#fdecec;border-color:#f6caca;color:#c4302b}
   .yt-row a .ic{color:#e03a33;font-size:11px}
 
+  .err-box{text-align:center;padding:26px 6px 8px}
+  .err-box .msg{padding:0 0 14px}
+  .snap-sw{display:inline-flex;align-items:center;gap:10px;font-size:14px;color:#47506a;font-weight:600;cursor:pointer;user-select:none}
+  .snap-sw input{display:none}
+  .snap-sw .sw{width:44px;height:26px;border-radius:999px;background:#cfd5e2;position:relative;transition:background .2s;flex:none}
+  .snap-sw .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:left .2s}
+  .snap-sw input:checked + .sw{background:var(--brand)}
+  .snap-sw input:checked + .sw::after{left:21px}
+  .snap-note{font-size:12px;color:var(--sub);margin-top:8px}
+
   /* ---- PPTX 변환 ---- */
   .conv{display:flex;gap:8px;align-items:center;margin-top:16px}
   .seg{display:flex;background:#e8ebf2;border-radius:12px;padding:3px;flex:none}
@@ -136,7 +146,7 @@
   </div>
   <div id="pages" class="pages"></div>
 
-  <div class="ver">v1.8</div>
+  <div class="ver">v1.9</div>
 </div>
 
 <div class="panel" id="panel">
@@ -152,7 +162,7 @@
 
 <script>
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzYDc5lVWzi3BlwP-Oijk3JQPWstGeXpR88K4NPZIA9SLT-XzJTu8vyC8TwfHP_bG_t/exec';
-const VERSION = 'v1.8';
+const VERSION = 'v1.9';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
@@ -165,7 +175,7 @@ async function api(params) {
   const qs = new URLSearchParams(params).toString();
   const res = await fetch(GAS_URL + (qs ? '?' + qs : ''));
   const j = await res.json();
-  if (!j.ok) throw new Error(j.error || '오류');
+  if (!j.ok) { const err = new Error(j.error || '오류'); err.payload = j; throw err; }
   return j;
 }
 
@@ -189,8 +199,41 @@ async function loadConti(id) {
     renderTop(j.data);
     renderSheets(j.entry, j.data);
   } catch (e) {
-    $('top').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>';
+    showError(e);
   }
+}
+
+function renderYt(d) {
+  let yt = '';
+  if (safeUrl(d.playlist)) yt += `<a class="pl" href="${esc(d.playlist)}" target="_blank" rel="noopener"><span class="ic">▶</span>재생목록</a>`;
+  (d.songs || []).forEach((s, i) => {
+    if (safeUrl(s.url)) yt += `<a href="${esc(s.url)}" target="_blank" rel="noopener"><span class="ic">▶</span><span class="n">${String(i + 1).padStart(2, '0')}</span>${esc(s.title)}</a>`;
+  });
+  $('ytRow').innerHTML = yt;
+  $('ytRow').style.display = yt ? 'flex' : 'none';
+}
+
+// 불러오기 오류: 목록은 유지하고, 저장된 유튜브 링크를 선택해서 보기
+function showError(e) {
+  const p = e.payload || {};
+  if (p.list && p.entry) fillHistory(p.list, p.entry.id);
+  const snap = p.snap;
+  let h = '<div class="err-box"><div class="msg err">' + esc(e.message) + '</div>';
+  if (snap) {
+    const on = load('conti_snap') !== '0';
+    h += `<label class="snap-sw"><input type="checkbox" id="snapOn" ${on ? 'checked' : ''}><span class="sw"></span>이전 유튜브 링크 보기</label>
+      <div class="snap-note">${esc(snap.date)} ${esc(snap.title)} · 저장된 링크</div>`;
+  }
+  h += '</div>';
+  $('top').innerHTML = h;
+  if (!snap) return;
+  const apply = () => {
+    const on = $('snapOn').checked;
+    store('conti_snap', on ? '1' : '0');
+    if (on) renderYt(snap); else $('ytRow').style.display = 'none';
+  };
+  $('snapOn').addEventListener('change', apply);
+  apply();
 }
 
 function fillHistory(list, sel) {
@@ -218,13 +261,7 @@ function renderTop(d) {
   });
   if (d.outro) h += `<div class="outro"><h3>연습 · 안내</h3><p>${esc(d.outro)}</p></div>`;
   $('top').innerHTML = h;
-  let yt = '';
-  if (safeUrl(d.playlist)) yt += `<a class="pl" href="${esc(d.playlist)}" target="_blank" rel="noopener"><span class="ic">▶</span>재생목록</a>`;
-  songs.forEach((s, i) => {
-    if (safeUrl(s.url)) yt += `<a href="${esc(s.url)}" target="_blank" rel="noopener"><span class="ic">▶</span><span class="n">${String(i + 1).padStart(2, '0')}</span>${esc(s.title)}</a>`;
-  });
-  $('ytRow').innerHTML = yt;
-  $('ytRow').style.display = yt ? 'flex' : 'none';
+  renderYt(d);
   $('tbar').style.display = 'flex';
   requestAnimationFrame(() => setMode(load('conti_fold') === '1' ? 'closed' : 'half', true));
 }

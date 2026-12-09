@@ -1,0 +1,31 @@
+name: Apps Script 자동 배포
+
+on:
+  push:
+    branches: [main]
+    paths: ['gas/**']
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      DEPLOYMENT_ID: AKfycbzYDc5lVWzi3BlwP-Oijk3JQPWstGeXpR88K4NPZIA9SLT-XzJTu8vyC8TwfHP_bG_t
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install -g @google/clasp@2.4.2
+      - name: clasp 로그인 정보
+        run: printf '%s' "$CLASPRC" > ~/.clasprc.json
+        env:
+          CLASPRC: ${{ secrets.CLASPRC_JSON }}
+      - name: 코드 업로드
+        working-directory: gas
+        run: clasp push --force
+      - name: 기존 배포 주소에 새 버전 배포
+        working-directory: gas
+        run: |
+          VER=$(grep -o 'Apps Script (v[0-9.]*)' Code.gs | grep -o 'v[0-9.]*' || echo auto)
+          clasp deploy --deploymentId "$DEPLOYMENT_ID" --description "$VER $(date -u +%F)"

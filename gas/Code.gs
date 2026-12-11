@@ -1,4 +1,4 @@
-// 콘티 모아보기 - Apps Script (v1.8)
+// 콘티 모아보기 - Apps Script (v1.9)
 // 배포: 웹 앱 / 실행: 나 / 액세스: 모든 사용자
 
 const MAX_HISTORY = 60;
@@ -178,7 +178,15 @@ function getConti_(id) {
       let snap = snapGet_(f.entry.id), snapOwn = !!snap;
       if (!snap && isLatest) for (const x of f.list) { if (x.id !== f.entry.id && (snap = snapGet_(x.id))) break; }
       const msg = String(err && err.message || err);
-      return { ok: false, error: msg, notFound: /삭제/.test(msg), isLatest: isLatest, snapOwn: snapOwn, entry: f.entry, list: f.list, snap: snap };
+      const notFound = /삭제/.test(msg);
+      // 원본 삭제 + 저장된 영상 없음 + 최신 아님 → 목록에서 자동 제거
+      if (notFound && !snapOwn && !isLatest) {
+        const lock = LockService.getScriptLock();
+        lock.waitLock(10000);
+        try { saveList_(getList_().filter(x => x.id !== f.entry.id)); } finally { lock.releaseLock(); }
+        return { ok: false, error: msg, removed: true };
+      }
+      return { ok: false, error: msg, notFound: notFound, isLatest: isLatest, snapOwn: snapOwn, entry: f.entry, list: f.list, snap: snap };
     }
     cachePutBig_(key, JSON.stringify(data), DATA_CACHE_SEC);
     ytMerge_(f.entry.id, data);

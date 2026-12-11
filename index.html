@@ -160,7 +160,7 @@
   </div>
   <div id="pages" class="pages"></div>
 
-  <div class="ver">v2.8</div>
+  <div class="ver">v2.9</div>
 </div>
 
 <div class="panel" id="panel">
@@ -176,7 +176,7 @@
 
 <script>
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzYDc5lVWzi3BlwP-Oijk3JQPWstGeXpR88K4NPZIA9SLT-XzJTu8vyC8TwfHP_bG_t/exec';
-const VERSION = 'v2.8';
+const VERSION = 'v2.9';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
@@ -235,6 +235,7 @@ function ytId(u) {
 // 원본을 못 불러올 때: 최신이면 '준비 중', 지난 콘티면 '삭제됨' + 저장된 영상 바로 보기
 function showError(e) {
   const p = e.payload || {};
+  if (p.removed) { loadConti(); return; }
   if (p.list && p.entry) fillHistory(p.list, p.entry.id);
   const snap = p.snap;
   $('top').classList.add('open');

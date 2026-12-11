@@ -81,10 +81,11 @@
   .song .hd .pdfb{margin-left:auto;flex:none;border:1px solid var(--line);background:#fff;color:#41506f;font-size:13px;font-weight:600;border-radius:10px;padding:7px 10px}
 
   /* ---- 유튜브 바로가기 ---- */
-  .yt-row{display:flex;gap:6px;overflow-x:auto;margin-top:16px;padding-bottom:2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .yt-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
   .yt-row::-webkit-scrollbar{display:none}
-  .yt-row a{flex:none;display:flex;align-items:center;gap:5px;text-decoration:none;white-space:nowrap;
+  .yt-row a{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:5px;text-decoration:none;white-space:nowrap;
     background:#fff;border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-size:13px;font-weight:600;color:#3d4766}
+  .yt-row a .tt{overflow:hidden;text-overflow:ellipsis;min-width:0}
   .yt-row a .n{color:#4d65a8;font-weight:800}
   .yt-row a.pl{background:#fdecec;border-color:#f6caca;color:#c4302b}
   .yt-row a .ic{color:#e03a33;font-size:11px}
@@ -160,7 +161,7 @@
   </div>
   <div id="pages" class="pages"></div>
 
-  <div class="ver">v2.3</div>
+  <div class="ver">v2.4</div>
 </div>
 
 <div class="panel" id="panel">
@@ -176,7 +177,7 @@
 
 <script>
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzYDc5lVWzi3BlwP-Oijk3JQPWstGeXpR88K4NPZIA9SLT-XzJTu8vyC8TwfHP_bG_t/exec';
-const VERSION = 'v2.3';
+const VERSION = 'v2.4';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
@@ -221,7 +222,7 @@ function renderYt(d) {
   let yt = '';
   if (safeUrl(d.playlist)) yt += `<a class="pl" href="${esc(d.playlist)}" target="_blank" rel="noopener"><span class="ic">▶</span>재생목록</a>`;
   (d.songs || []).forEach((s, i) => {
-    if (safeUrl(s.url)) yt += `<a href="${esc(s.url)}" target="_blank" rel="noopener"><span class="ic">▶</span><span class="n">${String(i + 1).padStart(2, '0')}</span>${esc(s.title)}</a>`;
+    if (safeUrl(s.url)) yt += `<a href="${esc(s.url)}" target="_blank" rel="noopener"><span class="ic">▶</span><span class="n">${String(i + 1).padStart(2, '0')}</span><span class="tt">${esc(s.title)}</span></a>`;
   });
   $('ytRow').innerHTML = yt;
   $('ytRow').style.display = yt ? 'flex' : 'none';

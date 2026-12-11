@@ -151,8 +151,7 @@
   <div class="yt-row" id="ytRow" style="display:none"></div>
 
   <div class="conv" id="conv" style="display:none">
-    <div class="seg" id="seg"><button data-per="2" class="on">2장씩</button><button data-per="1">1장씩</button></div>
-    <button class="dl" id="pptxBtn">⬇ PPTX 다운로드</button>
+    <button class="dl" id="pptxBtn">⬇ PPTX 다운로드 (2장씩)</button>
   </div>
 
   <div class="sheet-hd">
@@ -161,7 +160,7 @@
   </div>
   <div id="pages" class="pages"></div>
 
-  <div class="ver">v2.4</div>
+  <div class="ver">v2.5</div>
 </div>
 
 <div class="panel" id="panel">
@@ -177,7 +176,7 @@
 
 <script>
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzYDc5lVWzi3BlwP-Oijk3JQPWstGeXpR88K4NPZIA9SLT-XzJTu8vyC8TwfHP_bG_t/exec';
-const VERSION = 'v2.4';
+const VERSION = 'v2.5';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
@@ -458,12 +457,6 @@ async function buildPptx(JSZip, images, per) {
   return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
 }
 
-$('seg').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  pptxPer = +b.dataset.per;
-  [...$('seg').children].forEach(x => x.classList.toggle('on', x === b));
-});
-
 $('pptxBtn').addEventListener('click', async () => {
   if (!pdfDocs.length) return;
   const btn = $('pptxBtn');
@@ -498,7 +491,7 @@ $('pptxBtn').addEventListener('click', async () => {
     alert('PPTX 변환 실패: ' + e.message);
   } finally {
     btn.disabled = false;
-    btn.textContent = '⬇ PPTX 다운로드';
+    btn.textContent = '⬇ PPTX 다운로드 (2장씩)';
   }
 });
 

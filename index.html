@@ -73,6 +73,13 @@
   .yt-btn.add{color:#c4302b;border-color:#f3c9c9;background:#fff6f6;margin-left:0}
   .yt-find{font-size:12.5px;color:var(--sub);margin-left:10px;text-decoration:underline}
 
+  .dlbox{margin:4px 0 6px}
+  .dlbtn{display:block;width:100%;border:0;border-radius:12px;background:var(--brand);color:#fff;font-size:15px;font-weight:700;padding:13px 10px;margin-bottom:8px}
+  .dlbtn:disabled,.pdfb:disabled{opacity:.6}
+  .dlnote{color:var(--sub);font-size:12.5px;line-height:1.55;margin:2px 0 10px}
+  .upd{color:var(--sub);font-size:12.5px;margin:2px 0 16px}
+  .song .hd .pdfb{margin-left:auto;flex:none;border:1px solid var(--line);background:#fff;color:#41506f;font-size:13px;font-weight:600;border-radius:10px;padding:7px 10px}
+
   /* ---- 유튜브 바로가기 ---- */
   .yt-row{display:flex;gap:6px;overflow-x:auto;margin-top:16px;padding-bottom:2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
   .yt-row::-webkit-scrollbar{display:none}
@@ -153,7 +160,7 @@
   </div>
   <div id="pages" class="pages"></div>
 
-  <div class="ver">v2.2</div>
+  <div class="ver">v2.3</div>
 </div>
 
 <div class="panel" id="panel">
@@ -169,14 +176,14 @@
 
 <script>
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzYDc5lVWzi3BlwP-Oijk3JQPWstGeXpR88K4NPZIA9SLT-XzJTu8vyC8TwfHP_bG_t/exec';
-const VERSION = 'v2.2';
+const VERSION = 'v2.3';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
-let current = null, renderToken = 0, pdfDocs = [], pptxPer = 2;
+let current = null, renderToken = 0, pdfDocs = [], pptxPer = 2, fileCache = {};
 
 async function api(params) {
   const qs = new URLSearchParams(params).toString();
@@ -271,13 +278,26 @@ function renderTop(d) {
   let h = `<div class="meta">📅 ${esc(d.date)} <span>· ${songs.length}곡</span></div>
     <div class="title">${esc(d.title)}</div>`;
   if (d.intro) h += `<p class="intro">${esc(d.intro)}</p>`;
+  const hasCombined = d.combined && d.combined.id;
+  const hasFiles = hasCombined || songs.some(s => s.file && s.file.id);
+  if (hasFiles) {
+    h += `<div class="dlbox">`;
+    if (hasCombined) h += `<button class="dlbtn" data-dl="combined">⬇ 전체 악보 PDF 받기</button>`;
+    h += `<button class="dlbtn" data-dl="a3">⬇ A3 가로 한 장 PDF 받기</button>
+      <p class="dlnote">A3 한 장 PDF는 모든 악보 페이지를 축소하여 순서대로 배치합니다. 페이지가 많으면 작게 보일 수 있습니다.</p></div>`;
+  }
   if (safeUrl(d.playlist)) h += `<div class="links"><a class="pl" href="${esc(d.playlist)}" target="_blank" rel="noopener">▷ 재생목록 듣기</a></div>`;
+  if (d.created) {
+    const t = new Date(d.created);
+    if (!isNaN(t)) h += `<p class="upd">공유 내용 업데이트 · ${t.toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</p>`;
+  }
   h += `<div class="sec"><h2>예배 순서</h2><small>곡별 송폼</small></div>`;
   songs.forEach((s, i) => {
     const sub = [s.artist, s.key ? 'Key ' + s.key : ''].filter(Boolean).join(' · ');
     h += `<div class="song">
       <div class="hd"><div class="no">${String(i + 1).padStart(2, '0')}</div>
-        <div><div class="nm">${esc(s.title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div></div>
+        <div><div class="nm">${esc(s.title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>
+        ${s.file && s.file.id ? `<button class="pdfb" data-dl="song" data-i="${i}">⬇ 악보 PDF</button>` : ''}</div>
       ${s.form ? `<div class="form"><b>SONG FORM</b>${esc(s.form)}</div>` : ''}
       ${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}
       ${safeUrl(s.url)
@@ -334,7 +354,8 @@ async function renderSheets(entry, d) {
       const bin = atob(j.b64);
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+      fileCache[f.id] = bytes;
+      const pdf = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
       pdfDocs.push(pdf);
       const msg = $('pdfMsg'); if (msg) msg.remove();
       for (let p = 1; p <= pdf.numPages; p++) {
@@ -502,6 +523,77 @@ $('top').addEventListener('click', async e => {
   } catch (err) {
     alert(err.message);
     b.disabled = false; b.textContent = old ? '수정' : '＋ 유튜브 링크 추가';
+  }
+});
+
+// ---------- 악보 PDF 받기 ----------
+function b64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function getFile(fileId) {
+  if (fileCache[fileId]) return fileCache[fileId];
+  const j = await api({ action: 'pdf', id: current.entry.id, file: fileId });
+  return (fileCache[fileId] = b64ToBytes(j.b64));
+}
+function saveBytes(bytes, name) {
+  const blob = new Blob([bytes], { type: 'application/pdf' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = String(name || '악보.pdf').replace(/[\\/:*?"<>|]/g, '');
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+function loadScript(src) {
+  return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('라이브러리를 불러오지 못했습니다.')); document.head.appendChild(s); });
+}
+async function makeA3(d) {
+  if (!window.PDFLib) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js');
+  const ids = d.combined && d.combined.id ? [d.combined.id] : (d.songs || []).map(s => s.file && s.file.id).filter(Boolean);
+  const out = await PDFLib.PDFDocument.create();
+  const pages = [];
+  for (const id of ids) {
+    const src = await PDFLib.PDFDocument.load(await getFile(id));
+    pages.push(...await out.embedPdf(src, src.getPageIndices()));
+  }
+  if (!pages.length) throw new Error('악보 페이지가 없습니다.');
+  const W = 1190.55, H = 841.89, M = 18, G = 10;   // A3 가로 (pt)
+  const pw = pages[0].width, ph = pages[0].height, n = pages.length;
+  let best = { s: 0, c: 1, r: n };
+  for (let c = 1; c <= n; c++) {
+    const r = Math.ceil(n / c);
+    const s = Math.min((W - 2 * M - (c - 1) * G) / c / pw, (H - 2 * M - (r - 1) * G) / r / ph);
+    if (s > best.s) best = { s, c, r };
+  }
+  const cw = (W - 2 * M - (best.c - 1) * G) / best.c, ch = (H - 2 * M - (best.r - 1) * G) / best.r;
+  const page = out.addPage([W, H]);
+  pages.forEach((p, i) => {
+    const col = i % best.c, row = Math.floor(i / best.c);
+    const s = Math.min(cw / p.width, ch / p.height);
+    const w = p.width * s, hh = p.height * s;
+    const x = M + col * (cw + G) + (cw - w) / 2;
+    const y = H - M - row * (ch + G) - (ch + hh) / 2;
+    page.drawPage(p, { x, y, width: w, height: hh });
+  });
+  return out.save();
+}
+$('top').addEventListener('click', async e => {
+  const b = e.target.closest('[data-dl]');
+  if (!b || !current) return;
+  e.stopPropagation();
+  const d = current.data, label = b.textContent;
+  const base = ((d.date || '') + '_' + (d.title || '콘티')).trim();
+  b.disabled = true; b.textContent = '준비 중…';
+  try {
+    if (b.dataset.dl === 'combined') saveBytes(await getFile(d.combined.id), d.combined.name || base + '.pdf');
+    else if (b.dataset.dl === 'song') { const f = d.songs[+b.dataset.i].file; saveBytes(await getFile(f.id), f.name); }
+    else if (b.dataset.dl === 'a3') saveBytes(await makeA3(d), base + '_A3.pdf');
+  } catch (err) {
+    alert('PDF 받기 실패: ' + err.message);
+  } finally {
+    b.disabled = false; b.textContent = label;
   }
 });
 

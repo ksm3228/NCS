@@ -96,7 +96,7 @@
   .wait .sub{color:var(--sub);font-size:13px}
   .wait .err-sm{color:#b03a3a;font-size:13px;margin-top:4px}
   .again{margin-top:16px;border:0;border-radius:12px;background:#fdecec;color:#c4302b;font-size:15px;font-weight:700;padding:12px 18px;width:100%}
-  .vids{display:flex;flex-direction:column;gap:8px;margin-top:12px;text-align:left}
+  .vids{display:flex;flex-direction:column;gap:8px;margin-top:16px;text-align:left}
   .vids a{display:flex;gap:10px;align-items:center;text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px}
   .vids img,.vids .ph{width:96px;height:54px;border-radius:8px;object-fit:cover;flex:none;background:#e9ecf3;display:grid;place-items:center;color:#c4302b}
   .vids .n{color:#4d65a8;font-weight:800;font-size:13px}
@@ -160,7 +160,7 @@
   </div>
   <div id="pages" class="pages"></div>
 
-  <div class="ver">v2.6</div>
+  <div class="ver">v2.7</div>
 </div>
 
 <div class="panel" id="panel">
@@ -176,7 +176,7 @@
 
 <script>
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzYDc5lVWzi3BlwP-Oijk3JQPWstGeXpR88K4NPZIA9SLT-XzJTu8vyC8TwfHP_bG_t/exec';
-const VERSION = 'v2.6';
+const VERSION = 'v2.7';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
@@ -232,18 +232,20 @@ function ytId(u) {
   return m ? m[1] : '';
 }
 
-// 새 콘티가 없을 때: 준비 중 안내 + 이전 콘티 영상 다시 보기
+// 원본을 못 불러올 때: 최신이면 '준비 중', 지난 콘티면 '삭제됨' + 저장된 영상 바로 보기
 function showError(e) {
   const p = e.payload || {};
   if (p.list && p.entry) fillHistory(p.list, p.entry.id);
   const snap = p.snap;
   $('top').classList.add('open');
   let h = `<div class="wait"><div class="ic">🎵</div>`;
-  if (p.notFound || !p.entry) h += `<h3>새로운 콘티가 준비 중입니다</h3>`;
+  if (!p.entry) h += `<h3>새로운 콘티가 준비 중입니다</h3>`;
+  else if (p.notFound && p.isLatest !== false) h += `<h3>새로운 콘티가 준비 중입니다</h3>`;
+  else if (p.notFound) h += `<h3>원본에서 삭제된 콘티입니다</h3>`;
   else h += `<h3>콘티를 불러오지 못했습니다</h3><div class="err-sm">${esc(e.message)}</div>`;
   if (snap) {
-    h += `<div class="sub">이전 콘티 · ${esc(snap.date)} ${esc(snap.title)}</div>
-      <button class="again" id="again"></button><div class="vids" id="vids"></div>`;
+    const label = p.snapOwn === false ? '이전 콘티' : '저장된 영상';
+    h += `<div class="sub">${label} · ${esc(snap.date)} ${esc(snap.title)}</div><div class="vids" id="vids"></div>`;
   }
   h += '</div>';
   $('top').innerHTML = h;
@@ -257,14 +259,7 @@ function showError(e) {
     const th = id ? `<img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<div class="ph">▶</div>';
     v += `<a href="${esc(s.url)}" target="_blank" rel="noopener">${th}<div><div class="n">${String(i + 1).padStart(2, '0')}</div><div class="t">${esc(s.title)}</div></div></a>`;
   });
-  $('vids').innerHTML = v;
-  const apply = on => {
-    store('conti_snap', on ? '1' : '0');
-    $('vids').style.display = on ? 'flex' : 'none';
-    $('again').textContent = on ? '영상 목록 닫기' : '▶ 이전 콘티 영상 다시 보기';
-  };
-  $('again').addEventListener('click', () => apply($('vids').style.display === 'none'));
-  apply(load('conti_snap') === '1');
+  $('vids').innerHTML = v || '<div class="sub">저장된 영상 링크가 없습니다.</div>';
 }
 
 function fillHistory(list, sel) {

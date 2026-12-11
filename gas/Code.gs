@@ -1,4 +1,4 @@
-// 콘티 모아보기 - Apps Script (v1.7)
+// 콘티 모아보기 - Apps Script (v1.8)
 // 배포: 웹 앱 / 실행: 나 / 액세스: 모든 사용자
 
 const MAX_HISTORY = 60;
@@ -174,10 +174,11 @@ function getConti_(id) {
     try {
       data = fetchJson_(f.entry.origin + '/api/team/' + f.entry.id);
     } catch (err) {
-      let snap = snapGet_(f.entry.id);
-      if (!snap) for (const x of f.list) { if (x.id !== f.entry.id && (snap = snapGet_(x.id))) break; }
+      const isLatest = f.list[0] && f.list[0].id === f.entry.id;
+      let snap = snapGet_(f.entry.id), snapOwn = !!snap;
+      if (!snap && isLatest) for (const x of f.list) { if (x.id !== f.entry.id && (snap = snapGet_(x.id))) break; }
       const msg = String(err && err.message || err);
-      return { ok: false, error: msg, notFound: /삭제/.test(msg), entry: f.entry, list: f.list, snap: snap };
+      return { ok: false, error: msg, notFound: /삭제/.test(msg), isLatest: isLatest, snapOwn: snapOwn, entry: f.entry, list: f.list, snap: snap };
     }
     cachePutBig_(key, JSON.stringify(data), DATA_CACHE_SEC);
     ytMerge_(f.entry.id, data);

@@ -160,7 +160,7 @@
   </div>
   <div id="pages" class="pages"></div>
 
-  <div class="ver">v2.7</div>
+  <div class="ver">v2.8</div>
 </div>
 
 <div class="panel" id="panel">
@@ -176,7 +176,7 @@
 
 <script>
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzYDc5lVWzi3BlwP-Oijk3JQPWstGeXpR88K4NPZIA9SLT-XzJTu8vyC8TwfHP_bG_t/exec';
-const VERSION = 'v2.7';
+const VERSION = 'v2.8';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
@@ -304,7 +304,7 @@ function renderTop(d) {
   $('top').innerHTML = h;
   renderYt(d);
   $('tbar').style.display = 'flex';
-  requestAnimationFrame(() => setMode(load('conti_fold') === '1' ? 'closed' : 'open', true));
+  requestAnimationFrame(() => setMode('closed', true));
 }
 
 // 콘티 내용 보기 상태: open(펼치기) / closed(접기)
@@ -321,7 +321,6 @@ function setMode(m, quiet) {
     top.style.maxHeight = '';
   }
   $('toggle').textContent = m === 'open' ? '접기' : '펼치기';
-  if (m === 'closed') store('conti_fold', '1'); else store('conti_fold');
   if (!quiet && m === 'closed') top.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 $('top').addEventListener('click', e => {

@@ -31,9 +31,9 @@
   .icon-btn{border:1px solid var(--line);background:#fff;border-radius:10px;width:34px;height:34px;font-size:16px;color:var(--sub);flex:none}
 
   /* ---- 위쪽 절반: 콘티 내용 ---- */
-  .top{position:relative;max-height:50vh;max-height:50svh;overflow:hidden;margin-top:14px;cursor:pointer;transition:max-height .3s;
+  .top{position:relative;overflow:hidden;margin-top:14px;transition:max-height .3s;
     border:1.5px solid #8e9ab6;border-radius:18px;padding:16px 14px 18px}
-  .top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:42%;border-radius:0 0 18px 18px;
+  .top::after{display:none;content:"";position:absolute;left:0;right:0;bottom:0;height:42%;border-radius:0 0 18px 18px;
     background:linear-gradient(to bottom,rgba(244,245,249,0),var(--bg) 92%);pointer-events:none;transition:opacity .2s}
   .top.open{max-height:none;cursor:default}
   .top.open::after,.top.closed::after{opacity:0}
@@ -138,7 +138,7 @@
   </header>
 
   <div id="top" class="top"><div class="msg">불러오는 중…</div></div>
-  <div class="tbar" id="tbar" style="display:none"><button class="toggle" id="toggle">펼쳐보기</button><button class="toggle sub" id="fold">접어두기</button></div>
+  <div class="tbar" id="tbar" style="display:none"><button class="toggle" id="toggle">접기</button></div>
 
   <div class="yt-row" id="ytRow" style="display:none"></div>
 
@@ -153,7 +153,7 @@
   </div>
   <div id="pages" class="pages"></div>
 
-  <div class="ver">v2.1</div>
+  <div class="ver">v2.2</div>
 </div>
 
 <div class="panel" id="panel">
@@ -169,7 +169,7 @@
 
 <script>
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzYDc5lVWzi3BlwP-Oijk3JQPWstGeXpR88K4NPZIA9SLT-XzJTu8vyC8TwfHP_bG_t/exec';
-const VERSION = 'v2.1';
+const VERSION = 'v2.2';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
@@ -289,11 +289,11 @@ function renderTop(d) {
   $('top').innerHTML = h;
   renderYt(d);
   $('tbar').style.display = 'flex';
-  requestAnimationFrame(() => setMode(load('conti_fold') === '1' ? 'closed' : 'half', true));
+  requestAnimationFrame(() => setMode(load('conti_fold') === '1' ? 'closed' : 'open', true));
 }
 
-// 콘티 내용 보기 상태: half(반만·흐리게) / open(전체) / closed(접어두기)
-let topMode = 'half';
+// 콘티 내용 보기 상태: open(펼치기) / closed(접기)
+let topMode = 'open';
 function setMode(m, quiet) {
   const top = $('top');
   topMode = m;
@@ -305,20 +305,15 @@ function setMode(m, quiet) {
   } else {
     top.style.maxHeight = '';
   }
-  const over = m !== 'half' || top.scrollHeight > top.clientHeight + 4;
-  $('toggle').style.display = over ? '' : 'none';
-  $('toggle').textContent = m === 'open' ? '반만 보기' : (m === 'half' ? '완전히 펼치기' : '펼쳐보기');
-  $('fold').style.display = m === 'closed' ? 'none' : '';
+  $('toggle').textContent = m === 'open' ? '접기' : '펼치기';
   if (m === 'closed') store('conti_fold', '1'); else store('conti_fold');
-  if (!quiet && m !== 'open') top.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  if (!quiet && m === 'closed') top.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 $('top').addEventListener('click', e => {
   if (e.target.closest('a,button')) return;
-  if (topMode === 'half') setMode('open');
-  else if (topMode === 'closed') setMode('half');
+  if (topMode === 'closed') setMode('open');
 });
-$('toggle').addEventListener('click', () => setMode(topMode === 'open' ? 'half' : (topMode === 'closed' ? 'half' : 'open')));
-$('fold').addEventListener('click', () => setMode('closed'));
+$('toggle').addEventListener('click', () => setMode(topMode === 'open' ? 'closed' : 'open'));
 
 async function renderSheets(entry, d) {
   const token = ++renderToken;

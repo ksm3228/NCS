@@ -1,4 +1,4 @@
-// 콘티 모아보기 - Apps Script (v1.5)
+// 콘티 모아보기 - Apps Script (v1.6)
 // 배포: 웹 앱 / 실행: 나 / 액세스: 모든 사용자
 
 const MAX_HISTORY = 60;
@@ -78,7 +78,7 @@ function snapGet_(id) {
 
 // ---------- 링크 파싱 ----------
 function parseLink_(text) {
-  const m = String(text).match(/https:\/\/([a-z0-9\-\.]+\.chatgpt\.site)\/s\/([a-f0-9]{16,})/i);
+  const m = String(text).match(/https:\/\/([a-z0-9\-\.]+\.chatgpt\.site)\/s\/([A-Za-z0-9_-]{10,})/i);
   if (!m) throw new Error('콘티 링크를 찾지 못했습니다.');
   return { origin: 'https://' + m[1], id: m[2] };
 }

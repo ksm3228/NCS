@@ -1,4 +1,4 @@
-// 콘티 모아보기 - Apps Script (v1.6)
+// 콘티 모아보기 - Apps Script (v1.7)
 // 배포: 웹 앱 / 실행: 나 / 액세스: 모든 사용자
 
 const MAX_HISTORY = 60;
@@ -20,6 +20,7 @@ function handle_(p) {
   try {
     if (p.action === 'add') out = addLink_(p.url || p.text || '');
     else if (p.action === 'pdf') out = getPdf_(p.id, p.file);
+    else if (p.action === 'setyt') out = setYt_(p.id, p.idx, p.url);
     else if (p.action === 'list') out = { ok: true, list: getList_() };
     else out = getConti_(p.id);
   } catch (err) {
@@ -74,6 +75,42 @@ function snapGet_(id) {
     const r = PropertiesService.getScriptProperties().getProperty('s_' + id);
     return r ? JSON.parse(r) : null;
   } catch (_) { return null; }
+}
+
+// ---------- 직접 추가한 유튜브 링크 (곡 번호별) ----------
+function ytGet_(id) {
+  try {
+    const r = PropertiesService.getScriptProperties().getProperty('y_' + id);
+    return r ? JSON.parse(r) : {};
+  } catch (_) { return {}; }
+}
+function ytMerge_(id, data) {
+  const o = ytGet_(id);
+  (data.songs || []).forEach((s, i) => {
+    if (!s.url && o[i]) { s.url = o[i]; s.urlAdded = true; }
+  });
+  return data;
+}
+function setYt_(id, idx, url) {
+  const f = findEntry_(id);
+  const i = parseInt(idx, 10);
+  if (!(i >= 0 && i < 100)) throw new Error('곡 번호 오류');
+  url = String(url || '').trim();
+  if (url && !/^https:\/\/([a-z]+\.)?(youtube\.com|youtu\.be)\//i.test(url)) throw new Error('유튜브 링크만 넣을 수 있습니다.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const o = ytGet_(f.entry.id);
+    if (url) o[i] = url; else delete o[i];
+    props.setProperty('y_' + f.entry.id, JSON.stringify(o));
+    const snap = snapGet_(f.entry.id);
+    if (snap && snap.songs && snap.songs[i]) {
+      snap.songs[i].url = url;
+      props.setProperty('s_' + f.entry.id, JSON.stringify(snap));
+    }
+  } finally { lock.releaseLock(); }
+  return { ok: true };
 }
 
 // ---------- 링크 파싱 ----------
@@ -132,7 +169,7 @@ function getConti_(id) {
   const key = 'c_' + f.entry.id;
   const cached = cacheGetBig_(key);
   let data;
-  if (cached) data = JSON.parse(cached);
+  if (cached) data = ytMerge_(f.entry.id, JSON.parse(cached));
   else {
     try {
       data = fetchJson_(f.entry.origin + '/api/team/' + f.entry.id);
@@ -143,6 +180,7 @@ function getConti_(id) {
       return { ok: false, error: msg, notFound: /삭제/.test(msg), entry: f.entry, list: f.list, snap: snap };
     }
     cachePutBig_(key, JSON.stringify(data), DATA_CACHE_SEC);
+    ytMerge_(f.entry.id, data);
     snapSave_(f.entry.id, data);
   }
   return { ok: true, entry: f.entry, data: data, list: f.list };

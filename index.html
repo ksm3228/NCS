@@ -69,6 +69,10 @@
   .outro h3{margin:0 0 6px;font-size:16px}
   .outro p{white-space:pre-wrap;margin:0;color:#4b5672;font-size:14px;line-height:1.7}
 
+  .yt-btn{border:1px solid var(--line);background:#fff;color:#5d6680;font-size:12.5px;font-weight:600;border-radius:999px;padding:5px 11px;margin-top:6px;margin-left:4px}
+  .yt-btn.add{color:#c4302b;border-color:#f3c9c9;background:#fff6f6;margin-left:0}
+  .yt-find{font-size:12.5px;color:var(--sub);margin-left:10px;text-decoration:underline}
+
   /* ---- 유튜브 바로가기 ---- */
   .yt-row{display:flex;gap:6px;overflow-x:auto;margin-top:16px;padding-bottom:2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
   .yt-row::-webkit-scrollbar{display:none}
@@ -149,7 +153,7 @@
   </div>
   <div id="pages" class="pages"></div>
 
-  <div class="ver">v2.0</div>
+  <div class="ver">v2.1</div>
 </div>
 
 <div class="panel" id="panel">
@@ -165,7 +169,7 @@
 
 <script>
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzYDc5lVWzi3BlwP-Oijk3JQPWstGeXpR88K4NPZIA9SLT-XzJTu8vyC8TwfHP_bG_t/exec';
-const VERSION = 'v2.0';
+const VERSION = 'v2.1';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
@@ -276,7 +280,9 @@ function renderTop(d) {
         <div><div class="nm">${esc(s.title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div></div>
       ${s.form ? `<div class="form"><b>SONG FORM</b>${esc(s.form)}</div>` : ''}
       ${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}
-      ${safeUrl(s.url) ? `<a class="yt" href="${esc(s.url)}" target="_blank" rel="noopener">▷ 이 버전 듣기</a>` : ''}
+      ${safeUrl(s.url)
+        ? `<a class="yt" href="${esc(s.url)}" target="_blank" rel="noopener">▷ 이 버전 듣기</a>${s.urlAdded ? ` <button class="yt-btn" data-i="${i}" data-act="edit">수정</button>` : ''}`
+        : `<button class="yt-btn add" data-i="${i}" data-act="add">＋ 유튜브 링크 추가</button><a class="yt-find" href="https://www.youtube.com/results?search_query=${encodeURIComponent((s.title || '') + ' ' + (s.artist || ''))}" target="_blank" rel="noopener">유튜브에서 찾기</a>`}
     </div>`;
   });
   if (d.outro) h += `<div class="outro"><h3>연습 · 안내</h3><p>${esc(d.outro)}</p></div>`;
@@ -307,7 +313,7 @@ function setMode(m, quiet) {
   if (!quiet && m !== 'open') top.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 $('top').addEventListener('click', e => {
-  if (e.target.closest('a')) return;
+  if (e.target.closest('a,button')) return;
   if (topMode === 'half') setMode('open');
   else if (topMode === 'closed') setMode('half');
 });
@@ -476,6 +482,31 @@ $('pptxBtn').addEventListener('click', async () => {
   } finally {
     btn.disabled = false;
     btn.textContent = '⬇ PPTX 다운로드';
+  }
+});
+
+// 유튜브 링크 직접 추가·수정
+$('top').addEventListener('click', async e => {
+  const b = e.target.closest('.yt-btn');
+  if (!b || !current) return;
+  e.stopPropagation();
+  const i = +b.dataset.i;
+  const song = (current.data.songs || [])[i] || {};
+  const old = b.dataset.act === 'edit' ? song.url : '';
+  const url = prompt(`${String(i + 1).padStart(2, '0')} ${song.title || ''}\n유튜브 링크를 붙여넣어 주세요.` + (old ? '\n(비우고 확인하면 삭제)' : ''), old || '');
+  if (url === null) return;
+  const u = url.trim();
+  if (u && !/^https:\/\/([a-z]+\.)?(youtube\.com|youtu\.be)\//i.test(u)) { alert('유튜브 링크만 넣을 수 있습니다.'); return; }
+  b.disabled = true; b.textContent = '저장 중…';
+  try {
+    await api({ action: 'setyt', id: current.entry.id, idx: i, url: u });
+    if (u) { song.url = u; song.urlAdded = true; } else { song.url = ''; delete song.urlAdded; }
+    const keep = topMode;
+    renderTop(current.data);
+    requestAnimationFrame(() => requestAnimationFrame(() => setMode(keep, true)));
+  } catch (err) {
+    alert(err.message);
+    b.disabled = false; b.textContent = old ? '수정' : '＋ 유튜브 링크 추가';
   }
 });
 

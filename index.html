@@ -162,7 +162,7 @@
   </div>
   <div id="pages" class="pages"></div>
 
-  <div class="ver">v3.1</div>
+  <div class="ver">v3.2</div>
 </div>
 
 <div class="panel" id="panel">
@@ -178,7 +178,7 @@
 
 <script>
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzYDc5lVWzi3BlwP-Oijk3JQPWstGeXpR88K4NPZIA9SLT-XzJTu8vyC8TwfHP_bG_t/exec';
-const VERSION = 'v3.1';
+const VERSION = 'v3.2';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
@@ -371,11 +371,13 @@ async function renderSheets(entry, d) {
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       fileCache[f.id] = bytes;
       const pdf = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+      if (token !== renderToken) return;
       pdfDocs.push(pdf);
       const msg = $('pdfMsg'); if (msg) msg.remove();
       for (let p = 1; p <= pdf.numPages; p++) {
         if (token !== renderToken) return;
         const page = await pdf.getPage(p);
+        if (token !== renderToken) return;
         const cssW = $('pages').clientWidth || 360;
         const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
         const base = page.getViewport({ scale: 1 });

@@ -162,7 +162,7 @@
   </div>
   <div id="pages" class="pages"></div>
 
-  <div class="ver">v3.0</div>
+  <div class="ver">v3.1</div>
 </div>
 
 <div class="panel" id="panel">
@@ -178,7 +178,7 @@
 
 <script>
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzYDc5lVWzi3BlwP-Oijk3JQPWstGeXpR88K4NPZIA9SLT-XzJTu8vyC8TwfHP_bG_t/exec';
-const VERSION = 'v3.0';
+const VERSION = 'v3.1';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
@@ -208,6 +208,7 @@ async function loadConti(id) {
   $('conv').style.display = 'none';
   $('ytRow').style.display = 'none';
   $('sheetHd').style.display = '';
+  renderToken++;   // 진행 중이던 악보 불러오기 중단
   pdfDocs = [];
   try {
     const j = await api(id ? { id } : {});

@@ -96,6 +96,8 @@
   .wait .sub{color:var(--sub);font-size:13px}
   .wait .err-sm{color:#b03a3a;font-size:13px;margin-top:4px}
   .again{margin-top:16px;border:0;border-radius:12px;background:#fdecec;color:#c4302b;font-size:15px;font-weight:700;padding:12px 18px;width:100%}
+  .past{padding:2px 0 4px}
+  .past .vids{margin-top:6px}
   .vids{display:flex;flex-direction:column;gap:8px;margin-top:16px;text-align:left}
   .vids a{display:flex;gap:10px;align-items:center;text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px}
   .vids img,.vids .ph{width:96px;height:54px;border-radius:8px;object-fit:cover;flex:none;background:#e9ecf3;display:grid;place-items:center;color:#c4302b}
@@ -154,13 +156,13 @@
     <button class="dl" id="pptxBtn">⬇ PPTX 다운로드 (2장씩)</button>
   </div>
 
-  <div class="sheet-hd">
+  <div class="sheet-hd" id="sheetHd">
     <h2>악보</h2>
     <a id="pdfLink" href="#" target="_blank" rel="noopener" style="display:none">원본 PDF</a>
   </div>
   <div id="pages" class="pages"></div>
 
-  <div class="ver">v2.9</div>
+  <div class="ver">v3.0</div>
 </div>
 
 <div class="panel" id="panel">
@@ -176,7 +178,7 @@
 
 <script>
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzYDc5lVWzi3BlwP-Oijk3JQPWstGeXpR88K4NPZIA9SLT-XzJTu8vyC8TwfHP_bG_t/exec';
-const VERSION = 'v2.9';
+const VERSION = 'v3.0';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
@@ -205,11 +207,15 @@ async function loadConti(id) {
   $('pdfLink').style.display = 'none';
   $('conv').style.display = 'none';
   $('ytRow').style.display = 'none';
+  $('sheetHd').style.display = '';
   pdfDocs = [];
   try {
     const j = await api(id ? { id } : {});
     current = j;
     fillHistory(j.list, j.entry.id);
+    const isPast = j.list && j.list[0] && j.list[0].id !== j.entry.id;
+    $('sheetHd').style.display = isPast ? 'none' : '';
+    if (isPast) { renderPast(j.data); return; }
     renderTop(j.data);
     renderSheets(j.entry, j.data);
   } catch (e) {
@@ -252,15 +258,28 @@ function showError(e) {
   $('top').innerHTML = h;
   if (!snap) return;
 
+  $('vids').innerHTML = vidsHtml(snap);
+}
+
+function vidsHtml(d) {
   let v = '';
-  if (safeUrl(snap.playlist)) v += `<a class="pl" href="${esc(snap.playlist)}" target="_blank" rel="noopener"><div class="ph">▶</div><div><div class="t">재생목록 전체 듣기</div></div></a>`;
-  (snap.songs || []).forEach((s, i) => {
+  if (safeUrl(d.playlist)) v += `<a class="pl" href="${esc(d.playlist)}" target="_blank" rel="noopener"><div class="ph">▶</div><div><div class="t">재생목록 전체 듣기</div></div></a>`;
+  (d.songs || []).forEach((s, i) => {
     if (!safeUrl(s.url)) return;
     const id = ytId(s.url);
     const th = id ? `<img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<div class="ph">▶</div>';
     v += `<a href="${esc(s.url)}" target="_blank" rel="noopener">${th}<div><div class="n">${String(i + 1).padStart(2, '0')}</div><div class="t">${esc(s.title)}</div></div></a>`;
   });
-  $('vids').innerHTML = v || '<div class="sub">저장된 영상 링크가 없습니다.</div>';
+  return v || '<div class="sub">유튜브 링크가 없습니다.</div>';
+}
+
+// 지난 콘티(최신이 따로 있을 때): 제목 + 유튜브 목록만
+function renderPast(d) {
+  $('top').classList.add('open');
+  $('top').innerHTML = `<div class="past">
+    <div class="meta">📅 ${esc(d.date)} <span>· 지난 콘티</span></div>
+    <div class="title">${esc(d.title)}</div>
+    <div class="vids">${vidsHtml(d)}</div></div>`;
 }
 
 function fillHistory(list, sel) {
